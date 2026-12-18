@@ -2166,9 +2166,9 @@
             const rSoft = 120 * auraBreath * centerProj.scale;
             const rCore = 56 * auraBreath * centerProj.scale;
             ctx.globalAlpha = openFade * 0.48;
-            ctx.drawImage(glowMain, centerProj.x - rMain, centerProj.y - rMain, rMain * 2, rMain * 2);
+            ctx.drawImage(glowPink, centerProj.x - rMain, centerProj.y - rMain, rMain * 2, rMain * 2);
             ctx.globalAlpha = openFade * 0.58;
-            ctx.drawImage(glowSoft, centerProj.x - rSoft, centerProj.y - rSoft, rSoft * 2, rSoft * 2);
+            ctx.drawImage(glowHot, centerProj.x - rSoft, centerProj.y - rSoft, rSoft * 2, rSoft * 2);
             ctx.globalAlpha = openFade * 0.45;
             ctx.drawImage(glowWhite, centerProj.x - rCore, centerProj.y - rCore, rCore * 2, rCore * 2);
           }
@@ -2215,7 +2215,7 @@
               const tipGlow = 18 * tip.scale;
               const tipStar = 11 * tip.scale;
               ctx.globalAlpha = openFade * 0.75;
-              ctx.drawImage(glowSoft, tip.x - tipGlow, tip.y - tipGlow, tipGlow * 2, tipGlow * 2);
+              ctx.drawImage(glowHot, tip.x - tipGlow, tip.y - tipGlow, tipGlow * 2, tipGlow * 2);
               ctx.globalAlpha = openFade * 0.92;
               ctx.drawImage(sparkleSprite, tip.x - tipStar, tip.y - tipStar, tipStar * 2, tipStar * 2);
             }
@@ -2246,7 +2246,7 @@
               ctx.drawImage(sparkleSprite, proj.x - sz * 1.9, proj.y - sz * 1.9, sz * 3.8, sz * 3.8);
             } else {
               ctx.globalAlpha = alpha * 0.75;
-              const sp = (p.twinklePhase % 2 < 1) ? glowSoft : glowWhite;
+              const sp = (p.twinklePhase % 2 < 1) ? glowHot : glowWhite;
               ctx.drawImage(sp, proj.x - sz * 1.5, proj.y - sz * 1.5, sz * 3.0, sz * 3.0);
             }
           }
