@@ -2124,14 +2124,13 @@
           ctx.drawImage(nebulaSprite, nx - nr * 0.5, ny - nr * 0.5, nr, nr);
         }
 
-        // Fast fillRect starfield
+        // Soft circular glow starfield
         for (let i = 0; i < stars.length; i++) {
           const s = stars[i];
           const tw = 0.45 + 0.55 * Math.sin(t * s.twinkleSpeed + s.twinklePhase);
           ctx.globalAlpha = s.alpha * tw;
-          ctx.fillStyle = s.tinted ? theme.soft : '#ffffff';
-          const sz = s.size * 1.6;
-          ctx.fillRect(s.x * width, s.y * height, sz, sz);
+          const sr = s.size * 2.2;
+          ctx.drawImage(glowWhite, s.x * width - sr, s.y * height - sr, sr * 2, sr * 2);
         }
 
         const snowStep = isMobile ? 2 : 1;
@@ -3153,8 +3152,8 @@
           if (s.y > 0.72) continue;
           const tw = 0.45 + 0.55 * Math.sin(mt * s.twinkleSpeed + s.twinklePhase);
           ctx.globalAlpha = s.alpha * tw * 0.72;
-          ctx.fillStyle = '#ffffff';
-          ctx.fillRect(s.x * width, s.y * height, s.size * 1.4, s.size * 1.4);
+          const sr = (s.size * 2.0) / sceneZoom;
+          ctx.drawImage(glowWhite, s.x * width - sr, s.y * height - sr, sr * 2, sr * 2);
         }
 
         const moonX = width * (isPortrait ? 0.78 : 0.8);
