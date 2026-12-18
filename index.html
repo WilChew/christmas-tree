@@ -1029,33 +1029,25 @@
         size: 3.5 + rand() * 3.5
       }));
 
-      // Phase 1: 3D Metallic Ribbon Portal Rings
-      const portalRings = Array.from({ length: 5 }, (_, i) => {
-        const arcCount = 4 + (i % 3);
-        const arcs = [];
-        for (let a = 0; a < arcCount; a++) {
-          const start = (a / arcCount) * TAU + rand() * 0.25;
-          const span = (TAU / arcCount) * (0.45 + rand() * 0.36);
-          arcs.push({ start, span });
-        }
-        return {
-          radius: 112 + i * 44,
-          bandWidth: 9 + (4 - i) * 3.2,
-          tiltX: (rand() - 0.5) * 0.75 + (i % 2 === 0 ? 0.35 : -0.25),
-          tiltY: (rand() - 0.5) * 0.65,
-          rotSpeed: (i % 2 === 0 ? 1 : -1) * (0.9 + rand() * 0.7),
-          arcs
-        };
-      });
+      // Phase 1: Dreamy Gossamer Silk Light Ribbons & Swirling Fairy Stardust
+      const openingRibbons = [
+        { radius: 96, tiltX: 0.48, tiltY: -0.28, rotSpeed: 1.55, phase: 0.3, span: 1.85, color: 'soft' },
+        { radius: 138, tiltX: -0.42, tiltY: 0.36, rotSpeed: -1.25, phase: 2.4, span: 2.05, color: 'main' },
+        { radius: 176, tiltX: 0.28, tiltY: 0.52, rotSpeed: 1.05, phase: 4.5, span: 1.75, color: 'core' }
+      ];
 
-      const warpStreaks = Array.from({ length: 150 }, () => ({
-        angle: rand() * TAU,
-        rStart: 12 + rand() * 80,
-        speed: 480 + rand() * 950,
-        len: 35 + rand() * 115,
-        width: 1 + rand() * 2.1,
-        delay: rand() * 0.55,
-        white: rand() < 0.38
+      const openingDust = Array.from({ length: 130 }, () => ({
+        angle0: rand() * TAU,
+        r0: 55 + rand() * 220,
+        z0: (rand() - 0.5) * 140,
+        swirlSpeed: (0.85 + rand() * 1.15) * (rand() < 0.7 ? 1 : -1),
+        bloomSpeed: 140 + rand() * 260,
+        size: 2.2 + rand() * 5.2,
+        twinklePhase: rand() * TAU,
+        twinkleSpeed: 2.5 + rand() * 4.5,
+        isSparkle: rand() < 0.24,
+        isBokeh: rand() < 0.14,
+        delay: rand() * 0.32
       }));
 
       const giftFlecks = Array.from({ length: 150 }, () => ({
@@ -2158,95 +2150,129 @@
           ctx.drawImage(bokehSprite, bx * width - bk.size * 0.5, by * height - bk.size * 0.5, bk.size, bk.size);
         }
 
-        // Layer 2: Phase 1 — 3D Metallic Ribbon Portal Rings & Crystal (0.0s - 2.15s)
-        if (t < 2.15) {
-          const portalFade = 1 - smoothstep(1.45, 2.05, t);
-          const portalScale = 1 + smoothstep(0.75, 2.05, t) * 2.4;
+        // Layer 2: Phase 1 — Dreamy Gossamer Silk Ribbons, Fairy Stardust & Heart Bloom (0.0s - 2.25s)
+        if (t < 2.25) {
+          const openFade = smoothstep(0.0, 0.45, t) * (1 - smoothstep(1.55, 2.2, t));
+          const ribbonScale = 1 + smoothstep(1.15, 2.2, t) * 1.35;
+          const centerProj = projectPoint(0, 0, 0, 0, 0, camZOffset * 0.4, 0);
 
-          for (let i = 0; i < portalRings.length; i++) {
-            const ring = portalRings[i];
-            const rot = t * ring.rotSpeed;
-            const rOuter = ring.radius * portalScale;
-            const rInner = Math.max(8, (ring.radius - ring.bandWidth) * portalScale);
-            const cosTX = Math.cos(ring.tiltX);
-            const sinTX = Math.sin(ring.tiltX);
-            const cosTY = Math.cos(ring.tiltY);
-            const sinTY = Math.sin(ring.tiltY);
+          ctx.save();
+          ctx.globalCompositeOperation = 'lighter';
 
-            const projArcPoint = (rad, ang) => {
+          // 1. Soft Rose-Pink Nebula Aura
+          if (centerProj && openFade > 0.01) {
+            const auraBreath = 1 + Math.sin(t * 3.2) * 0.08;
+            const rMain = 185 * auraBreath * centerProj.scale;
+            const rSoft = 120 * auraBreath * centerProj.scale;
+            const rCore = 56 * auraBreath * centerProj.scale;
+            ctx.globalAlpha = openFade * 0.48;
+            ctx.drawImage(glowMain, centerProj.x - rMain, centerProj.y - rMain, rMain * 2, rMain * 2);
+            ctx.globalAlpha = openFade * 0.58;
+            ctx.drawImage(glowSoft, centerProj.x - rSoft, centerProj.y - rSoft, rSoft * 2, rSoft * 2);
+            ctx.globalAlpha = openFade * 0.45;
+            ctx.drawImage(glowWhite, centerProj.x - rCore, centerProj.y - rCore, rCore * 2, rCore * 2);
+          }
+
+          // 2. 3 Gossamer Silk Comet-Tail Ribbons
+          for (const rb of openingRibbons) {
+            const rad = rb.radius * ribbonScale;
+            const headAng = rb.phase + t * rb.rotSpeed;
+            const cosTX = Math.cos(rb.tiltX);
+            const sinTX = Math.sin(rb.tiltX);
+            const cosTY = Math.cos(rb.tiltY);
+            const sinTY = Math.sin(rb.tiltY);
+            const steps = 28;
+            const pts = [];
+
+            for (let s = 0; s <= steps; s++) {
+              const frac = s / steps;
+              const ang = headAng - (1 - frac) * rb.span;
               const lx = Math.cos(ang) * rad;
               const ly = Math.sin(ang) * rad;
               const ry = ly * cosTX;
               const rz = ly * sinTX;
               const rx = lx * cosTY - rz * sinTY;
               const rz2 = lx * sinTY + rz * cosTY;
-              return projectPoint(rx, ry, rz2, 0, 0, camZOffset * 0.4, 0);
-            };
+              const p = projectPoint(rx, ry, rz2, 0, 0, camZOffset * 0.4, 0);
+              if (p) pts.push({ x: p.x, y: p.y, scale: p.scale, frac });
+            }
 
-            for (const arc of ring.arcs) {
-              const steps = 18;
-              const outerPts = [];
-              const innerPts = [];
-              for (let s = 0; s <= steps; s++) {
-                const a = rot + arc.start + (s / steps) * arc.span;
-                const po = projArcPoint(rOuter, a);
-                const pi = projArcPoint(rInner, a);
-                if (po && pi) {
-                  outerPts.push(po);
-                  innerPts.push(pi);
-                }
+            if (pts.length >= 2) {
+              ctx.strokeStyle = theme[rb.color];
+              ctx.lineCap = 'round';
+              for (let s = 1; s < pts.length; s++) {
+                const p0 = pts[s - 1];
+                const p1 = pts[s];
+                ctx.globalAlpha = openFade * Math.pow(p1.frac, 1.35) * 0.78;
+                ctx.lineWidth = (0.4 + p1.frac * 1.8) * Math.min(1.4, p1.scale);
+                ctx.beginPath();
+                ctx.moveTo(p0.x, p0.y);
+                ctx.lineTo(p1.x, p1.y);
+                ctx.stroke();
               }
-              if (outerPts.length < 2) continue;
 
-              // Filled metallic ribbon strip
-              ctx.beginPath();
-              outerPts.forEach((p, idx) => (idx === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y)));
-              for (let k = innerPts.length - 1; k >= 0; k--) {
-                ctx.lineTo(innerPts[k].x, innerPts[k].y);
-              }
-              ctx.closePath();
-              ctx.globalAlpha = portalFade * (0.28 + 0.25 * (1 - i / portalRings.length));
-              ctx.fillStyle = i % 2 === 0 ? theme.hot : theme.main;
-              ctx.fill();
-
-              // Bright specular outer rim
-              ctx.beginPath();
-              outerPts.forEach((p, idx) => (idx === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y)));
-              ctx.globalAlpha = portalFade * (0.7 + 0.25 * (1 - i / portalRings.length));
-              ctx.strokeStyle = theme.soft;
-              ctx.lineWidth = 1.6;
-              ctx.stroke();
+              const tip = pts[pts.length - 1];
+              const tipGlow = 18 * tip.scale;
+              const tipStar = 11 * tip.scale;
+              ctx.globalAlpha = openFade * 0.75;
+              ctx.drawImage(glowSoft, tip.x - tipGlow, tip.y - tipGlow, tipGlow * 2, tipGlow * 2);
+              ctx.globalAlpha = openFade * 0.92;
+              ctx.drawImage(sparkleSprite, tip.x - tipStar, tip.y - tipStar, tipStar * 2, tipStar * 2);
             }
           }
 
-          const crystalAlpha = 1 - smoothstep(1.45, 2.0, t);
-          const crystalProj = projectPoint(0, 0, 0, 0, 0, camZOffset * 0.4, 0);
-          if (crystalProj && crystalAlpha > 0.01) {
-            const cSize = (28 + smoothstep(0.5, 1.85, t) * 24) * crystalProj.scale;
-            drawCrystalOctahedron(crystalProj.x, crystalProj.y, cSize, t * 2.2, crystalAlpha);
+          // 3. Swirling Fairy Stardust & Soft Bloom
+          const gather = easeInOutCubic(clamp(t / 1.35, 0, 1));
+          for (const p of openingDust) {
+            const bloom = easeOutCubic(clamp((t - 1.2 - p.delay * 0.5) / 1.0, 0, 1));
+            const curR = p.r0 * (1 - gather * 0.68) + bloom * p.bloomSpeed;
+            const ang = p.angle0 + t * p.swirlSpeed + gather * 0.9;
+            const px = Math.cos(ang) * curR;
+            const py = Math.sin(ang) * curR * 0.74;
+            const pz = p.z0 * (1 - gather * 0.55) + Math.sin(ang * 2) * 24;
+            const proj = projectPoint(px, py, pz, 0, 0, camZOffset * 0.4, 0);
+            if (!proj) continue;
+
+            const tw = 0.55 + 0.45 * Math.sin(t * p.twinkleSpeed + p.twinklePhase);
+            const alpha = openFade * tw * (1 - bloom * 0.45);
+            if (alpha < 0.02) continue;
+
+            const sz = p.size * proj.scale * (1 + bloom * 0.35);
+            if (p.isBokeh) {
+              ctx.globalAlpha = alpha * 0.38;
+              ctx.drawImage(bokehSprite, proj.x - sz * 2.4, proj.y - sz * 2.4, sz * 4.8, sz * 4.8);
+            } else if (p.isSparkle) {
+              ctx.globalAlpha = alpha * 0.88;
+              ctx.drawImage(sparkleSprite, proj.x - sz * 1.9, proj.y - sz * 1.9, sz * 3.8, sz * 3.8);
+            } else {
+              ctx.globalAlpha = alpha * 0.75;
+              const sp = (p.twinklePhase % 2 < 1) ? glowSoft : glowWhite;
+              ctx.drawImage(sp, proj.x - sz * 1.5, proj.y - sz * 1.5, sz * 3.0, sz * 3.0);
+            }
           }
-        }
 
-        // Warp Speed Streaks (1.0s - 2.25s)
-        if (t >= 1.0 && t < 2.25) {
-          const warpAlpha = smoothstep(1.0, 1.35, t) * (1 - smoothstep(1.75, 2.2, t));
-          const cx = width * 0.5;
-          const cy = height * 0.52;
-          for (const ws of warpStreaks) {
-            const wt = Math.max(0, t - 1.05 - ws.delay);
-            if (wt <= 0) continue;
-            const r1 = ws.rStart + wt * ws.speed;
-            const r2 = r1 + ws.len * (0.5 + wt * 1.4);
-            const cosA = Math.cos(ws.angle);
-            const sinA = Math.sin(ws.angle);
+          // 4. Warm Shimmering Starlight & Delicate Heart Core
+          if (centerProj && openFade > 0.01) {
+            const beat = 1 + Math.sin(t * 4.6) * 0.09;
+            const flareR = 26 * beat * centerProj.scale;
+            ctx.globalAlpha = openFade * 0.82;
+            ctx.drawImage(sparkleSprite, centerProj.x - flareR, centerProj.y - flareR, flareR * 2, flareR * 2);
+            ctx.restore();
 
-            ctx.globalAlpha = warpAlpha * 0.72;
-            ctx.strokeStyle = ws.white ? theme.core : theme.main;
-            ctx.lineWidth = ws.width;
-            ctx.beginPath();
-            ctx.moveTo(cx + cosA * r1, cy + sinA * r1);
-            ctx.lineTo(cx + cosA * r2, cy + sinA * r2);
-            ctx.stroke();
+            const heartAlpha = smoothstep(0.15, 0.7, t) * (1 - smoothstep(1.5, 2.05, t));
+            if (heartAlpha > 0.01) {
+              drawHeartTopper(
+                centerProj.x,
+                centerProj.y,
+                (16 + smoothstep(0.3, 1.5, t) * 8) * centerProj.scale,
+                heartAlpha * 0.92,
+                beat,
+                0,
+                0
+              );
+            }
+          } else {
+            ctx.restore();
           }
         }
 
