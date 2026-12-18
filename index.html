@@ -2128,7 +2128,7 @@
         }
 
         // 4b. Hexagonal Crystal Snowflakes & Foreground Bokeh (setTransform avoids 28 save/restore pairs)
-        const bgClock = hasStarted ? t : performance.now() * 0.001;
+        const bgClock = hasStarted ? t : performance.now() * 0.001 * ANIM_TIME_SCALE;
         for (let i = 0; i < hexSnowflakes.length; i += snowStep) {
           const hs = hexSnowflakes[i];
           const hx = ((hs.x0 + hs.vx * bgClock + Math.sin(bgClock * hs.swayFreq + hs.phase) * hs.swayAmp) % 1 + 1) % 1;
@@ -3442,10 +3442,12 @@
         ctx.restore();
       }
 
+      const ANIM_TIME_SCALE = 0.7;
       function tick(now) {
-        const dt = Math.min(0.05, (now - lastFrameMs) / 1000);
+        const rawDt = Math.min(0.05, (now - lastFrameMs) / 1000);
+        const dt = rawDt * ANIM_TIME_SCALE;
         lastFrameMs = now;
-        avgDt = avgDt * 0.92 + dt * 0.08;
+        avgDt = avgDt * 0.92 + rawDt * 0.08;
 
         if (sceneMode === 'snowMeet') {
           if (!isPaused) meetT += dt;
