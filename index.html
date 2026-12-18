@@ -1650,18 +1650,11 @@
         });
       }
 
-      async function enableGyroscope() {
+      function enableGyroscope() {
         if (!window.DeviceOrientationEvent) return;
-        if (typeof DeviceOrientationEvent.requestPermission === 'function') {
-          try {
-            const res = await DeviceOrientationEvent.requestPermission();
-            if (res === 'granted') attachGyroListener();
-          } catch {
-            // User declined or unsupported
-          }
-        } else {
-          attachGyroListener();
-        }
+        // Skip iOS Safari motion permission prompt so it never blocks the animation
+        if (typeof DeviceOrientationEvent.requestPermission === 'function') return;
+        attachGyroListener();
       }
 
       const introCover = document.getElementById('introCover');
