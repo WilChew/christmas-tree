@@ -276,6 +276,42 @@
       transform: translate(-50%, 0);
     }
 
+    .btn-return-lock {
+      position: fixed;
+      bottom: calc(2.4vh + env(safe-area-inset-bottom));
+      left: 50%;
+      transform: translate(-50%, 14px) scale(0.95);
+      z-index: 20;
+      min-height: 44px;
+      padding: 10px 24px;
+      border-radius: 999px;
+      border: 1px solid rgba(255, 195, 226, 0.42);
+      background: rgba(24, 10, 32, 0.68);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      color: rgba(255, 240, 248, 0.96);
+      font-family: var(--font-serif);
+      font-size: 0.92rem;
+      letter-spacing: 0.14em;
+      box-shadow: 0 4px 20px rgba(0, 0, 0, 0.55), 0 0 18px rgba(255, 133, 192, 0.25);
+      cursor: pointer;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.8s ease, transform 0.8s ease, background-color 0.25s ease, box-shadow 0.25s ease;
+    }
+
+    .btn-return-lock.is-visible {
+      opacity: 1;
+      transform: translate(-50%, 0) scale(1);
+      pointer-events: auto;
+    }
+
+    .btn-return-lock:hover,
+    .btn-return-lock:active {
+      background: rgba(48, 18, 60, 0.82);
+      box-shadow: 0 6px 24px rgba(0, 0, 0, 0.65), 0 0 24px rgba(255, 133, 192, 0.45);
+    }
+
     /* 1. Opening Ceremony Cover */
     .intro-cover {
       position: fixed;
@@ -602,6 +638,7 @@
     </section>
 
     <p class="meet-caption" id="meetCaption" aria-live="polite">漫天风雪里，幸好遇见了你。</p>
+    <button class="btn-return-lock" id="btnReturnLock" type="button">↺ 返回密码界面</button>
   </main>
 
   <script>
@@ -1561,6 +1598,7 @@
       ];
       const btnFinaleGift = document.getElementById('btnFinaleGift');
       const meetCaptionEl = document.getElementById('meetCaption');
+      const btnReturnLock = document.getElementById('btnReturnLock');
 
       function updateWishOverlay(t) {
         if (sceneMode !== 'tree') return;
@@ -1753,6 +1791,56 @@
         wishOverlayEl.classList.add('is-collapsing');
         startStayWithMeBGM();
       });
+
+      function returnToLockScreen() {
+        if (musicInterval) {
+          clearInterval(musicInterval);
+          musicInterval = null;
+        }
+        musicEnabled = false;
+        noteIdx = 0;
+        swmStep = 0;
+
+        hasStarted = false;
+        isPaused = false;
+        sceneMode = 'tree';
+        simTime = 0;
+        collapseT = 0;
+        meetT = 0;
+        explosionAudioPlayed = false;
+        userYaw = 0;
+        userPitch = 0;
+        targetYaw = 0;
+        targetPitch = 0;
+        fireworkParticles.length = 0;
+
+        wishOverlayEl.classList.remove('is-collapsing');
+        wishHeadingEl.classList.remove('is-visible');
+        wishLineEls.forEach((el) => el.classList.remove('is-visible'));
+        btnFinaleGift.classList.remove('is-visible');
+        meetCaptionEl.classList.remove('is-visible');
+        btnReturnLock.classList.remove('is-visible');
+
+        isUnlocked = false;
+        passcode = '';
+        if (passErrorTimer) {
+          clearTimeout(passErrorTimer);
+          passErrorTimer = null;
+        }
+        passcodeDotsEl.classList.remove('is-error');
+        passcodeHintEl.textContent = '输入专属密码解锁礼物';
+        passcodeHintEl.classList.remove('is-unlocked');
+        numPadEl.classList.remove('is-unlocked');
+        btnStartGift.disabled = true;
+        btnStartGift.textContent = '输入密码解锁礼物';
+        btnStartSilent.disabled = true;
+        syncPasscodeUI();
+
+        introCover.style.display = 'flex';
+        requestAnimationFrame(() => introCover.classList.remove('is-hidden'));
+      }
+
+      btnReturnLock.addEventListener('click', returnToLockScreen);
 
       // ============================================================
       // 8. Rich Web Audio Winter Synth
@@ -2379,7 +2467,7 @@
 
           // 160 outer shell sparks bursting from Apex Star -> settling on silhouette -> imploding
           for (const os of outlineSparks) {
-            const lf = formOutline > 0 ? easeInOutCubic((formOutline - os.delay * 0.4) / 0.6) : 0;
+            const lf = formOutline > 0 ? easeInOutCubic(clamp((formOutline - os.delay * 0.4) / 0.6, 0, 1)) : 0;
             const expX = os.sx * 0.68 * burstAmt;
             const expY = APEX_Y + (os.sy - 60) * 0.58 * burstAmt;
             const expZ = os.sz * 0.68 * burstAmt;
@@ -2395,9 +2483,10 @@
             ctx.drawImage(glowPink, p.x - sz, p.y - sz, sz * 2, sz * 2);
           }
 
-          // Minimal single-line glowing spiral sketch (descending from Apex Star to Base)
-          const spiralProg = t < 5.8 ? 0 : easeInOutCubic((t - 5.8) / 2.4);
-          if (spiralProg > 0.01) {
+          // Minimal single-line glowing spiral sketch (descending from Apex Star to Base with sub-pixel smooth tip)
+          const rawSpiral = t < 5.8 ? 0 : clamp((t - 5.8) / 2.4, 0, 1);
+          const spiralProg = rawSpiral * rawSpiral * (3 - 2 * rawSpiral) * 0.55 + rawSpiral * 0.45;
+          if (spiralProg > 0.004) {
             const totalSegs = 130;
             const maxSeg = Math.floor(totalSegs * spiralProg);
             const turns = 3.5;
@@ -2407,17 +2496,22 @@
             ctx.globalCompositeOperation = 'lighter';
             ctx.beginPath();
             let started = false;
-            for (let s = 0; s <= maxSeg; s++) {
-              const frac = s / totalSegs;
+            const addSpiralPt = (frac) => {
               const u = 1 - frac; // top-down from Apex to Base
               const a = frac * turns * TAU;
               const r = TREE_MAX_R * (1 - u * 0.96) * outlineScale;
               const py = (TREE_BASE_Y + u * TREE_HEIGHT) * outlineScale;
               const p = projectPoint(Math.cos(a) * r, py, Math.sin(a) * r, baseYaw, basePitch, camZOffset, shiftAmount);
-              if (!p) continue;
+              if (!p) return;
               if (!started) { ctx.moveTo(p.x, p.y); started = true; }
               else ctx.lineTo(p.x, p.y);
               lastPt = p;
+            };
+            for (let s = 0; s <= maxSeg; s++) {
+              addSpiralPt(s / totalSegs);
+            }
+            if (spiralProg > maxSeg / totalSegs) {
+              addSpiralPt(spiralProg);
             }
             ctx.globalAlpha = (1 - outlineExit) * (0.48 + chargeAmt * 0.35);
             ctx.strokeStyle = theme.soft;
@@ -3385,6 +3479,7 @@
         }
 
         meetCaptionEl.classList.toggle('is-visible', mt >= 6.0);
+        btnReturnLock.classList.toggle('is-visible', mt >= 9.6);
 
         // 8. Foreground 35mm Depth-of-Field Snowflakes & Bokeh (passing IN FRONT of characters)
         ctx.globalCompositeOperation = 'lighter';
