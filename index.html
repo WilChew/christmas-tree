@@ -3554,7 +3554,7 @@
         const rightStart = lampX + meetGap + walkSpan;
         const leftX = lerp(leftStart, lampX - meetGap, walkProg);
         const rightX = lerp(rightStart, lampX + meetGap, walkProg);
-        const walkPhase = mt * 3.1;
+        const walkPhase = mt * 6.2;
 
         // Faint Footprints Trailing Behind Each Person
         ctx.fillStyle = 'rgba(130, 145, 180, 0.35)';
@@ -3637,13 +3637,13 @@
         ctx.scale(dpr, dpr);
         ctx.imageSmoothingEnabled = true;
         ctx.imageSmoothingQuality = 'high';
-        const barH = height * (isPortrait ? 0.065 : 0.085) * smoothstep(0, 1.2, mt);
+        const barH = height * (isPortrait ? 0.065 : 0.085) * smoothstep(0, 0.5, mt);
         ctx.fillStyle = '#03040a';
         ctx.fillRect(0, 0, width, barH);
         ctx.fillRect(0, height - barH, width, barH);
 
-        if (mt < 1.15) {
-          ctx.globalAlpha = 1 - smoothstep(0.0, 1.15, mt);
+        if (mt < 0.45) {
+          ctx.globalAlpha = 1 - smoothstep(0.0, 0.45, mt);
           ctx.fillStyle = '#050814';
           ctx.fillRect(0, 0, width, height);
         }
@@ -3651,6 +3651,7 @@
       }
 
       const ANIM_TIME_SCALE = 0.7;
+      const SCENE2_TIME_SCALE = 0.21;
       function tick(now) {
         const rawDt = Math.min(0.05, (now - lastFrameMs) / 1000);
         const dt = rawDt * ANIM_TIME_SCALE;
@@ -3658,7 +3659,7 @@
         avgDt = avgDt * 0.92 + rawDt * 0.08;
 
         if (sceneMode === 'snowMeet') {
-          if (!isPaused) meetT += dt;
+          if (!isPaused) meetT += rawDt * SCENE2_TIME_SCALE;
           renderSnowMeetScene(meetT, dt);
         } else if (sceneMode === 'collapsing') {
           collapseT += dt;
