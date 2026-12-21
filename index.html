@@ -312,6 +312,43 @@
       box-shadow: 0 6px 24px rgba(0, 0, 0, 0.65), 0 0 24px rgba(255, 133, 192, 0.45);
     }
 
+    .btn-sound-toggle {
+      position: fixed;
+      top: calc(14px + env(safe-area-inset-top));
+      right: calc(14px + env(safe-area-inset-right));
+      z-index: 25;
+      width: 40px;
+      height: 40px;
+      border-radius: 50%;
+      border: 1px solid rgba(255, 195, 226, 0.28);
+      background: rgba(20, 8, 28, 0.48);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      color: rgba(255, 232, 244, 0.88);
+      font-size: 1.05rem;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.45s ease, background-color 0.25s ease, border-color 0.25s ease, transform 0.2s ease;
+    }
+
+    .btn-sound-toggle.is-visible {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    .btn-sound-toggle.is-muted {
+      color: rgba(255, 232, 244, 0.42);
+      border-color: rgba(255, 195, 226, 0.14);
+    }
+
+    .btn-sound-toggle:active {
+      transform: scale(0.92);
+    }
+
     /* 1. Opening Ceremony Cover */
     .intro-cover {
       position: fixed;
@@ -639,6 +676,7 @@
 
     <p class="meet-caption" id="meetCaption" aria-live="polite">漫天风雪里，幸好遇见了你。</p>
     <button class="btn-return-lock" id="btnReturnLock" type="button">↺ 返回密码界面</button>
+    <button class="btn-sound-toggle" id="btnSoundToggle" type="button" aria-label="切换声音">♪</button>
   </main>
 
   <script>
@@ -1599,6 +1637,7 @@
       const btnFinaleGift = document.getElementById('btnFinaleGift');
       const meetCaptionEl = document.getElementById('meetCaption');
       const btnReturnLock = document.getElementById('btnReturnLock');
+      const btnSoundToggle = document.getElementById('btnSoundToggle');
 
       function updateWishOverlay(t) {
         if (sceneMode !== 'tree') return;
@@ -1754,6 +1793,10 @@
       numPadEl.addEventListener('click', (e) => {
         const keyBtn = e.target.closest('.num-key');
         if (!keyBtn) return;
+        unlockAudioSync();
+        if (keyBtn.dataset.digit !== undefined) {
+          playKeyChime(Number(keyBtn.dataset.digit));
+        }
         handlePassInput(keyBtn.dataset.digit, keyBtn.dataset.action);
       });
 
@@ -1767,7 +1810,13 @@
           handlePassInput(undefined, 'clear');
         }
       });
-      async function beginExperience(withMusic) {
+      function syncSoundToggleUI() {
+        btnSoundToggle.classList.toggle('is-visible', hasStarted);
+        btnSoundToggle.classList.toggle('is-muted', !musicEnabled);
+        btnSoundToggle.textContent = musicEnabled ? '♪' : '✕';
+      }
+
+      function beginExperience(withMusic) {
         if (!isUnlocked) return;
         hasStarted = true;
         simTime = 0;
@@ -1776,23 +1825,56 @@
           if (hasStarted) introCover.style.display = 'none';
         }, 450);
         enableGyroscope();
-        if (withMusic && !musicEnabled) {
+        if (withMusic) {
           startMusic();
+        } else {
+          musicEnabled = false;
+          syncSoundToggleUI();
         }
       }
 
-      btnStartGift.addEventListener('click', () => beginExperience(true));
+      btnStartGift.addEventListener('click', () => {
+        unlockAudioSync();
+        beginExperience(true);
+      });
       btnStartSilent.addEventListener('click', () => beginExperience(false));
 
       btnFinaleGift.addEventListener('click', () => {
         if (sceneMode !== 'tree') return;
+        unlockAudioSync();
         sceneMode = 'collapsing';
         collapseT = 0;
         wishOverlayEl.classList.add('is-collapsing');
         startStayWithMeBGM();
       });
 
+      btnSoundToggle.addEventListener('click', () => {
+        unlockAudioSync();
+        if (musicEnabled) {
+          musicEnabled = false;
+          if (swmStartTimer) {
+            clearTimeout(swmStartTimer);
+            swmStartTimer = null;
+          }
+          if (musicInterval) {
+            clearInterval(musicInterval);
+            musicInterval = null;
+          }
+          syncSoundToggleUI();
+        } else {
+          if (sceneMode === 'snowMeet' || sceneMode === 'collapsing') {
+            startStayWithMeBGM();
+          } else {
+            startMusic();
+          }
+        }
+      });
+
       function returnToLockScreen() {
+        if (swmStartTimer) {
+          clearTimeout(swmStartTimer);
+          swmStartTimer = null;
+        }
         if (musicInterval) {
           clearInterval(musicInterval);
           musicInterval = null;
@@ -1802,6 +1884,7 @@
         swmStep = 0;
 
         hasStarted = false;
+        syncSoundToggleUI();
         isPaused = false;
         sceneMode = 'tree';
         simTime = 0;
@@ -1848,10 +1931,31 @@
       let audioCtx = null;
       let masterGain = null;
       let delayNode = null;
+      let compressorNode = null;
       let musicInterval = null;
+      let swmStartTimer = null;
+      let iosAudioUnlocked = false;
       let musicEnabled = false;
       let noteIdx = 0;
       let synthPulseEnergy = 0;
+
+      const SILENT_WAV_URI = 'data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA';
+
+      function unlockIOSAudioSession() {
+        if (iosAudioUnlocked) return;
+        iosAudioUnlocked = true;
+        if (navigator.audioSession) {
+          try { navigator.audioSession.type = 'playback'; } catch {}
+        }
+        try {
+          const el = document.createElement('audio');
+          el.setAttribute('playsinline', '');
+          el.src = SILENT_WAV_URI;
+          el.volume = 0.01;
+          const p = el.play();
+          if (p && p.catch) p.catch(() => {});
+        } catch {}
+      }
 
       const MELODY_NOTES = [
         659.25, 783.99, 1046.5, 987.77, 783.99, 659.25,
@@ -1878,8 +1982,16 @@
             silentSrc.connect(audioCtx.destination);
             silentSrc.start(0);
           } catch {}
+          compressorNode = audioCtx.createDynamicsCompressor();
+          compressorNode.threshold.value = -16;
+          compressorNode.knee.value = 14;
+          compressorNode.ratio.value = 4;
+          compressorNode.attack.value = 0.005;
+          compressorNode.release.value = 0.2;
+          compressorNode.connect(audioCtx.destination);
+
           masterGain = audioCtx.createGain();
-          masterGain.gain.value = 0.85;
+          masterGain.gain.value = 1.35;
 
           delayNode = audioCtx.createDelay();
           delayNode.delayTime.value = 0.36;
@@ -1888,10 +2000,36 @@
           delayNode.connect(fb);
           fb.connect(delayNode);
 
-          masterGain.connect(audioCtx.destination);
+          masterGain.connect(compressorNode);
           masterGain.connect(delayNode);
-          delayNode.connect(audioCtx.destination);
+          delayNode.connect(compressorNode);
         }
+      }
+
+      function unlockAudioSync() {
+        unlockIOSAudioSession();
+        ensureAudioGraph();
+        if (audioCtx && audioCtx.state === 'suspended') {
+          audioCtx.resume().catch(() => {});
+        }
+      }
+
+      function playKeyChime(digit) {
+        if (!audioCtx || audioCtx.state !== 'running') return;
+        const notes = [523.25, 587.33, 659.25, 698.46, 783.99, 880.0, 987.77, 1046.5, 1174.66, 1318.51];
+        const freq = notes[(Number.isFinite(digit) ? digit : 0) % notes.length];
+        const now = audioCtx.currentTime;
+        const osc = audioCtx.createOscillator();
+        const g = audioCtx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(freq, now);
+        g.gain.setValueAtTime(0.0001, now);
+        g.gain.exponentialRampToValueAtTime(0.08, now + 0.01);
+        g.gain.exponentialRampToValueAtTime(0.0001, now + 0.28);
+        osc.connect(g);
+        g.connect(masterGain);
+        osc.start(now);
+        osc.stop(now + 0.3);
       }
 
       function playSynthStep(step) {
@@ -1909,10 +2047,10 @@
         overtone.frequency.setValueAtTime(freq * 2, now);
 
         const ovGain = audioCtx.createGain();
-        ovGain.gain.setValueAtTime(0.07, now);
+        ovGain.gain.setValueAtTime(0.14, now);
 
         gain.gain.setValueAtTime(0.0001, now);
-        gain.gain.exponentialRampToValueAtTime(0.055, now + 0.02);
+        gain.gain.exponentialRampToValueAtTime(0.16, now + 0.02);
         gain.gain.exponentialRampToValueAtTime(0.0001, now + 1.7);
 
         osc.connect(gain);
@@ -1935,7 +2073,7 @@
             pOsc.type = 'sine';
             pOsc.frequency.setValueAtTime(pf, now);
             pGain.gain.setValueAtTime(0.0001, now);
-            pGain.gain.linearRampToValueAtTime(0.02, now + 0.8);
+            pGain.gain.linearRampToValueAtTime(0.065, now + 0.8);
             pGain.gain.exponentialRampToValueAtTime(0.0001, now + 3.2);
             pOsc.connect(pGain);
             pGain.connect(masterGain);
@@ -1945,11 +2083,17 @@
         }
       }
 
-      async function startMusic() {
-        ensureAudioGraph();
-        if (audioCtx.state === 'suspended') await audioCtx.resume();
+      function startMusic() {
+        unlockAudioSync();
         musicEnabled = true;
-        playSynthStep(noteIdx++);
+        syncSoundToggleUI();
+        if (audioCtx.state === 'running') {
+          playSynthStep(noteIdx++);
+        } else {
+          audioCtx.resume().then(() => {
+            if (musicEnabled && !isPaused) playSynthStep(noteIdx++);
+          }).catch(() => {});
+        }
         if (!musicInterval) {
           musicInterval = window.setInterval(() => {
             if (!isPaused && musicEnabled) playSynthStep(noteIdx++);
@@ -1968,10 +2112,10 @@
         sub.frequency.setValueAtTime(115, now);
         sub.frequency.exponentialRampToValueAtTime(34, now + 0.55);
         subGain.gain.setValueAtTime(0.001, now);
-        subGain.gain.linearRampToValueAtTime(0.18, now + 0.02);
+        subGain.gain.linearRampToValueAtTime(0.32, now + 0.02);
         subGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.75);
         sub.connect(subGain);
-        subGain.connect(audioCtx.destination);
+        subGain.connect(compressorNode || audioCtx.destination);
         sub.start(now);
         sub.stop(now + 0.8);
 
@@ -1983,7 +2127,7 @@
           osc.type = 'triangle';
           osc.frequency.setValueAtTime(f, t0);
           g.gain.setValueAtTime(0.0001, t0);
-          g.gain.exponentialRampToValueAtTime(0.045, t0 + 0.015);
+          g.gain.exponentialRampToValueAtTime(0.12, t0 + 0.015);
           g.gain.exponentialRampToValueAtTime(0.0001, t0 + 1.5);
           osc.connect(g);
           g.connect(masterGain);
@@ -2049,7 +2193,7 @@
             osc.type = 'sine';
             osc.frequency.setValueAtTime(f, now);
             g.gain.setValueAtTime(0.0001, now);
-            g.gain.linearRampToValueAtTime(0.028, now + 0.45);
+            g.gain.linearRampToValueAtTime(0.075, now + 0.45);
             g.gain.exponentialRampToValueAtTime(0.0001, now + 3.2);
             osc.connect(g);
             g.connect(masterGain);
@@ -2066,7 +2210,7 @@
           aOsc.type = 'triangle';
           aOsc.frequency.setValueAtTime(arpFreq, now);
           aGain.gain.setValueAtTime(0.0001, now);
-          aGain.gain.exponentialRampToValueAtTime(0.024, now + 0.015);
+          aGain.gain.exponentialRampToValueAtTime(0.07, now + 0.015);
           aGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.65);
           aOsc.connect(aGain);
           aGain.connect(masterGain);
@@ -2089,7 +2233,7 @@
           subGain.gain.setValueAtTime(0.18, now);
 
           mGain.gain.setValueAtTime(0.0001, now);
-          mGain.gain.exponentialRampToValueAtTime(0.068, now + 0.03);
+          mGain.gain.exponentialRampToValueAtTime(0.18, now + 0.03);
           mGain.gain.exponentialRampToValueAtTime(0.0001, now + 1.45);
 
           mOsc.connect(mGain);
@@ -2105,17 +2249,22 @@
         }
       }
 
-      async function startStayWithMeBGM() {
-        ensureAudioGraph();
-        if (audioCtx.state === 'suspended') await audioCtx.resume();
+      function startStayWithMeBGM() {
+        unlockAudioSync();
+        if (swmStartTimer) {
+          clearTimeout(swmStartTimer);
+          swmStartTimer = null;
+        }
         if (musicInterval) {
           clearInterval(musicInterval);
           musicInterval = null;
         }
         musicEnabled = true;
+        syncSoundToggleUI();
         swmStep = 0;
         playCollapseAudio();
-        setTimeout(() => {
+        swmStartTimer = setTimeout(() => {
+          swmStartTimer = null;
           if (!musicEnabled) return;
           playStayWithMeStep(swmStep++);
           musicInterval = window.setInterval(() => {
