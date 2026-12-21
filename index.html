@@ -1962,18 +1962,46 @@
         } catch {}
       }
 
+      // Slow romantic 3/4 waltz arrangement of "Silent Night" (平安夜) in F Major (24 bars = 144 eighth-note steps)
       const MELODY_NOTES = [
-        659.25, 783.99, 1046.5, 987.77, 783.99, 659.25,
-        587.33, 659.25, 783.99, 659.25, 523.25, 587.33,
-        659.25, 783.99, 880.0, 783.99, 659.25, 587.33,
-        523.25, 659.25, 783.99, 523.25, 587.33, 523.25
+        523.25, 0, 0, 587.33, 523.25, 0,   // Bar 1 (F)
+        440.00, 0, 0, 0, 0, 0,             // Bar 2 (F)
+        523.25, 0, 0, 587.33, 523.25, 0,   // Bar 3 (F)
+        440.00, 0, 0, 0, 0, 0,             // Bar 4 (F)
+        783.99, 0, 0, 0, 783.99, 0,        // Bar 5 (C7)
+        659.25, 0, 0, 0, 0, 0,             // Bar 6 (C7)
+        698.46, 0, 0, 0, 698.46, 0,        // Bar 7 (F)
+        523.25, 0, 0, 0, 0, 0,             // Bar 8 (F)
+        587.33, 0, 0, 0, 587.33, 0,        // Bar 9 (Bb)
+        698.46, 0, 0, 659.25, 587.33, 0,   // Bar 10 (Bb)
+        523.25, 0, 0, 587.33, 523.25, 0,   // Bar 11 (F)
+        440.00, 0, 0, 0, 0, 0,             // Bar 12 (F)
+        587.33, 0, 0, 0, 587.33, 0,        // Bar 13 (Bb)
+        698.46, 0, 0, 659.25, 587.33, 0,   // Bar 14 (Bb)
+        523.25, 0, 0, 587.33, 523.25, 0,   // Bar 15 (F)
+        440.00, 0, 0, 0, 0, 0,             // Bar 16 (Dm)
+        783.99, 0, 0, 0, 783.99, 0,        // Bar 17 (C7)
+        932.33, 0, 0, 783.99, 659.25, 0,   // Bar 18 (C7)
+        698.46, 0, 0, 0, 0, 0,             // Bar 19 (F)
+        880.00, 0, 0, 0, 0, 0,             // Bar 20 (Dm)
+        698.46, 0, 0, 523.25, 440.00, 0,   // Bar 21 (F)
+        523.25, 0, 0, 466.16, 392.00, 0,   // Bar 22 (C7)
+        349.23, 0, 0, 0, 0, 0,             // Bar 23 (F)
+        0, 0, 0, 0, 0, 0                   // Bar 24 (F)
       ];
+      const F_CHORD  = [174.61, 220.00, 261.63, 349.23];
+      const C7_CHORD = [130.81, 196.00, 233.08, 329.63];
+      const BB_CHORD = [116.54, 174.61, 233.08, 293.66];
+      const DM_CHORD = [146.83, 220.00, 261.63, 349.23];
       const PAD_CHORDS = [
-        [261.63, 329.63, 392.0],
-        [220.0, 261.63, 329.63],
-        [174.61, 220.0, 261.63],
-        [196.0, 246.94, 293.66]
+        F_CHORD, F_CHORD, F_CHORD, F_CHORD,
+        C7_CHORD, C7_CHORD, F_CHORD, F_CHORD,
+        BB_CHORD, BB_CHORD, F_CHORD, F_CHORD,
+        BB_CHORD, BB_CHORD, F_CHORD, DM_CHORD,
+        C7_CHORD, C7_CHORD, F_CHORD, DM_CHORD,
+        F_CHORD, C7_CHORD, F_CHORD, F_CHORD
       ];
+      const HARP_PATTERN = [0, 1, 2, 3, 2, 1];
 
       function ensureAudioGraph() {
         if (!audioCtx) {
@@ -2040,51 +2068,71 @@
       function playSynthStep(step) {
         if (!audioCtx || audioCtx.state !== 'running') return;
         const now = audioCtx.currentTime;
-        const freq = MELODY_NOTES[step % MELODY_NOTES.length];
+        const idx = step % MELODY_NOTES.length;
+        const barIdx = Math.floor(idx / 6) % PAD_CHORDS.length;
+        const beatInBar = idx % 6;
+        const chord = PAD_CHORDS[barIdx];
 
-        // Sparkling chime note
-        const osc = audioCtx.createOscillator();
-        const overtone = audioCtx.createOscillator();
-        const gain = audioCtx.createGain();
-        osc.type = 'sine';
-        osc.frequency.setValueAtTime(freq, now);
-        overtone.type = 'triangle';
-        overtone.frequency.setValueAtTime(freq * 2, now);
+        // 1. Celesta / Music-Box Melody (Silent Night)
+        const freq = MELODY_NOTES[idx];
+        if (freq > 0) {
+          const osc = audioCtx.createOscillator();
+          const shimmer = audioCtx.createOscillator();
+          const gain = audioCtx.createGain();
+          const shGain = audioCtx.createGain();
 
-        const ovGain = audioCtx.createGain();
-        ovGain.gain.setValueAtTime(0.14, now);
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(freq, now);
+          shimmer.type = 'sine';
+          shimmer.frequency.setValueAtTime(freq * 2, now);
+          shGain.gain.setValueAtTime(0.20, now);
 
-        gain.gain.setValueAtTime(0.0001, now);
-        gain.gain.exponentialRampToValueAtTime(0.16, now + 0.02);
-        gain.gain.exponentialRampToValueAtTime(0.0001, now + 1.7);
+          gain.gain.setValueAtTime(0.0001, now);
+          gain.gain.linearRampToValueAtTime(0.15, now + 0.03);
+          gain.gain.exponentialRampToValueAtTime(0.0001, now + 2.35);
 
-        osc.connect(gain);
-        overtone.connect(ovGain);
-        ovGain.connect(gain);
-        gain.connect(masterGain);
+          osc.connect(gain);
+          shimmer.connect(shGain);
+          shGain.connect(gain);
+          gain.connect(masterGain);
 
-        osc.start(now);
-        overtone.start(now);
-        osc.stop(now + 1.75);
-        overtone.stop(now + 1.75);
-        synthPulseEnergy = 0.75;
+          osc.start(now);
+          shimmer.start(now);
+          osc.stop(now + 2.4);
+          shimmer.stop(now + 2.4);
+          synthPulseEnergy = 0.78;
+        }
 
-        // Warm Pad chord every 6 notes
-        if (step % 6 === 0) {
-          const chord = PAD_CHORDS[Math.floor(step / 6) % PAD_CHORDS.length];
-          for (const pf of chord) {
+        // 2. Gentle 3/4 Harp Arpeggio swaying through the chord
+        const harpRaw = chord[HARP_PATTERN[beatInBar]];
+        const harpFreq = harpRaw < 240 ? harpRaw * 2 : harpRaw;
+        const hOsc = audioCtx.createOscillator();
+        const hGain = audioCtx.createGain();
+        hOsc.type = 'triangle';
+        hOsc.frequency.setValueAtTime(harpFreq, now);
+        hGain.gain.setValueAtTime(0.0001, now);
+        hGain.gain.exponentialRampToValueAtTime(0.036, now + 0.015);
+        hGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.85);
+        hOsc.connect(hGain);
+        hGain.connect(masterGain);
+        hOsc.start(now);
+        hOsc.stop(now + 0.9);
+
+        // 3. Lush Slow Warm String Pad on bar downbeat
+        if (beatInBar === 0) {
+          chord.forEach((pf, ci) => {
             const pOsc = audioCtx.createOscillator();
             const pGain = audioCtx.createGain();
             pOsc.type = 'sine';
-            pOsc.frequency.setValueAtTime(pf, now);
+            pOsc.frequency.setValueAtTime(pf + (ci % 2 === 0 ? 0.4 : -0.4), now);
             pGain.gain.setValueAtTime(0.0001, now);
-            pGain.gain.linearRampToValueAtTime(0.065, now + 0.8);
-            pGain.gain.exponentialRampToValueAtTime(0.0001, now + 3.2);
+            pGain.gain.linearRampToValueAtTime(0.045, now + 0.85);
+            pGain.gain.exponentialRampToValueAtTime(0.0001, now + 3.5);
             pOsc.connect(pGain);
             pGain.connect(masterGain);
             pOsc.start(now);
-            pOsc.stop(now + 3.25);
-          }
+            pOsc.stop(now + 3.55);
+          });
         }
       }
 
@@ -2102,7 +2150,7 @@
         if (!musicInterval) {
           musicInterval = window.setInterval(() => {
             if (!isPaused && musicEnabled) playSynthStep(noteIdx++);
-          }, 520);
+          }, 430);
         }
       }
 
