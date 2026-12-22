@@ -249,32 +249,51 @@
       filter: drop-shadow(0 0 8px rgba(var(--accent-glow-rgb), 0.75));
     }
 
-    /* Scene 2 Poetic Caption */
+    /* Scene 2 Poetic Caption (matches Scene 1 font & staggered reveal, high-contrast champagne gold) */
     .meet-caption {
       position: fixed;
-      bottom: calc(10vh + env(safe-area-inset-bottom));
+      bottom: calc(9.5vh + env(safe-area-inset-bottom));
       left: 50%;
-      transform: translate(-50%, 10px);
+      transform: translateX(-50%);
       z-index: 12;
-      width: min(620px, calc(100vw - 28px));
+      width: min(600px, calc(100vw - 28px));
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
       text-align: center;
-      font-family: var(--font-serif);
-      font-size: clamp(0.86rem, 1.7vw, 1.15rem);
-      font-weight: 300;
-      line-height: 1.85;
-      letter-spacing: 0.08em;
-      color: rgba(255, 244, 236, 0.95);
-      text-shadow: 0 2px 14px rgba(4, 5, 16, 0.96), 0 0 24px rgba(4, 5, 16, 0.78), 0 0 18px rgba(255, 185, 140, 0.35);
+      padding: 14px 20px;
+      border-radius: 18px;
+      background: rgba(10, 6, 22, 0.48);
+      backdrop-filter: blur(6px);
+      -webkit-backdrop-filter: blur(6px);
+      border: 1px solid rgba(255, 227, 168, 0.16);
       opacity: 0;
-      filter: blur(6px);
       pointer-events: none;
-      transition: opacity 1.4s ease, filter 1.4s ease, transform 1.4s ease;
+      transition: opacity 1s ease;
     }
 
     .meet-caption.is-visible {
       opacity: 1;
+    }
+
+    .meet-line {
+      font-family: var(--font-serif);
+      font-size: clamp(0.92rem, 1.45vw, 1.24rem);
+      font-weight: 400;
+      line-height: 1.65;
+      letter-spacing: 0.08em;
+      color: #ffe3a8;
+      text-shadow: 0 2px 10px rgba(4, 3, 12, 0.98), 0 0 18px rgba(255, 200, 120, 0.42);
+      opacity: 0;
+      filter: blur(6px);
+      transform: translateY(10px);
+      transition: opacity 1.15s ease, filter 1.15s ease, transform 1.15s ease;
+    }
+
+    .meet-line.is-visible {
+      opacity: 1;
       filter: blur(0);
-      transform: translate(-50%, 0);
+      transform: translateY(0);
     }
 
     .btn-return-lock {
@@ -675,7 +694,12 @@
       </button>
     </section>
 
-    <p class="meet-caption" id="meetCaption" aria-live="polite">如果时间是一场盛大的倒数，<br>那么在遇见你之前，所有的日子都只是序章。<br>直到圣诞树的第一盏灯被点亮，<br>我才明白，原来最好的奇迹，是你朝我走来的模样。</p>
+    <div class="meet-caption" id="meetCaption" aria-live="polite">
+      <p class="meet-line" id="meetLine1">如果时间是一场盛大的倒数，</p>
+      <p class="meet-line" id="meetLine2">那么在遇见你之前，所有的日子都只是序章。</p>
+      <p class="meet-line" id="meetLine3">直到圣诞树的第一盏灯被点亮，</p>
+      <p class="meet-line" id="meetLine4">我才明白，原来最好的奇迹，是你朝我走来的模样。</p>
+    </div>
     <button class="btn-return-lock" id="btnReturnLock" type="button">↺ 返回密码界面</button>
     <button class="btn-sound-toggle" id="btnSoundToggle" type="button" aria-label="切换声音">♪</button>
   </main>
@@ -1637,6 +1661,12 @@
       ];
       const btnFinaleGift = document.getElementById('btnFinaleGift');
       const meetCaptionEl = document.getElementById('meetCaption');
+      const meetLineEls = [
+        document.getElementById('meetLine1'),
+        document.getElementById('meetLine2'),
+        document.getElementById('meetLine3'),
+        document.getElementById('meetLine4')
+      ];
       const btnReturnLock = document.getElementById('btnReturnLock');
       const btnSoundToggle = document.getElementById('btnSoundToggle');
 
@@ -1908,6 +1938,7 @@
         wishLineEls.forEach((el) => el.classList.remove('is-visible'));
         btnFinaleGift.classList.remove('is-visible');
         meetCaptionEl.classList.remove('is-visible');
+        meetLineEls.forEach((el) => el.classList.remove('is-visible'));
         btnReturnLock.classList.remove('is-visible');
 
         isUnlocked = false;
@@ -3466,9 +3497,9 @@
         ctx.fill();
 
         // 4.5 Option A: 50%-Visibility Memory Photo Backdrop (fades in after meeting)
-        if (mt >= 6.2 && memoryBgCanvas) {
-          const memAlpha = smoothstep(6.2, 9.0, mt) * 0.50;
-          const memScale = 1.0 + clamp((mt - 6.2) / 14.0, 0, 1) * 0.05;
+        if (mt >= 6.0 && memoryBgCanvas) {
+          const memAlpha = smoothstep(6.0, 10.5, mt) * 0.50;
+          const memScale = 1.0 + clamp((mt - 6.0) / 14.0, 0, 1) * 0.05;
           const mw = memoryBgCanvas.width;
           const mh = memoryBgCanvas.height;
           let drawW, drawH, drawX, drawY;
@@ -3554,7 +3585,7 @@
         const rightStart = lampX + meetGap + walkSpan;
         const leftX = lerp(leftStart, lampX - meetGap, walkProg);
         const rightX = lerp(rightStart, lampX + meetGap, walkProg);
-        const walkPhase = mt * 6.2;
+        const walkPhase = mt * 4.2;
 
         // Faint Footprints Trailing Behind Each Person
         ctx.fillStyle = 'rgba(130, 145, 180, 0.35)';
@@ -3591,8 +3622,12 @@
           drawHeartTopper(lampX, floatY, 10 * figScale, heartAlpha * 0.88, beat, 0, 0);
         }
 
-        meetCaptionEl.classList.toggle('is-visible', mt >= 6.0);
-        btnReturnLock.classList.toggle('is-visible', mt >= 9.6);
+        meetCaptionEl.classList.toggle('is-visible', mt >= 6.2);
+        meetLineEls[0].classList.toggle('is-visible', mt >= 6.2);
+        meetLineEls[1].classList.toggle('is-visible', mt >= 8.4);
+        meetLineEls[2].classList.toggle('is-visible', mt >= 11.2);
+        meetLineEls[3].classList.toggle('is-visible', mt >= 14.2);
+        btnReturnLock.classList.toggle('is-visible', mt >= 19.8);
 
         // 8. Foreground 35mm Depth-of-Field Snowflakes & Bokeh (passing IN FRONT of characters)
         ctx.globalCompositeOperation = 'lighter';
@@ -3637,13 +3672,13 @@
         ctx.scale(dpr, dpr);
         ctx.imageSmoothingEnabled = true;
         ctx.imageSmoothingQuality = 'high';
-        const barH = height * (isPortrait ? 0.065 : 0.085) * smoothstep(0, 0.5, mt);
+        const barH = height * (isPortrait ? 0.065 : 0.085) * smoothstep(0, 0.85, mt);
         ctx.fillStyle = '#03040a';
         ctx.fillRect(0, 0, width, barH);
         ctx.fillRect(0, height - barH, width, barH);
 
-        if (mt < 0.45) {
-          ctx.globalAlpha = 1 - smoothstep(0.0, 0.45, mt);
+        if (mt < 0.75) {
+          ctx.globalAlpha = 1 - smoothstep(0.0, 0.75, mt);
           ctx.fillStyle = '#050814';
           ctx.fillRect(0, 0, width, height);
         }
@@ -3651,7 +3686,7 @@
       }
 
       const ANIM_TIME_SCALE = 0.7;
-      const SCENE2_TIME_SCALE = 0.21;
+      const SCENE2_TIME_SCALE = 0.45;
       function tick(now) {
         const rawDt = Math.min(0.05, (now - lastFrameMs) / 1000);
         const dt = rawDt * ANIM_TIME_SCALE;
